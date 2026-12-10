@@ -1,5 +1,5 @@
 import { questions } from '@visapath/rulesets';
-import { ApplicantProfile, type ApplicantProfileInput } from '@visapath/schema';
+import { ApplicantProfile, isAnswered, setFact, getFact, type ApplicantProfileInput } from '@visapath/schema';
 import { z } from 'zod/v4';
 
 /**
@@ -29,34 +29,7 @@ export interface RejectedFact {
   reason: 'not_allowed' | 'invalid_json' | 'schema_mismatch';
 }
 
-/** Minimal parents so a nested fact (e.g. usOffer.permanent) can be validated before the parent exists. */
-const PARENT_DEFAULTS: Record<string, Record<string, unknown>> = {
-  usOffer: { employer: '', occupation: '' },
-  company: {},
-  startup: {},
-  program: { type: 'unspecified' },
-  dependent: { principalClassification: '', relationship: null },
-  proposedEndeavor: { description: '' },
-  immigrantPetition: { classificationId: '', status: null },
-};
-
 const MAX_QUOTE = 240;
-
-function setPath(target: Record<string, unknown>, path: string, value: unknown): void {
-  const [head, ...rest] = path.split('.');
-  if (!head) return;
-  if (rest.length === 0) {
-    target[head] = value;
-    return;
-  }
-  const current = target[head];
-  const parent =
-    current && typeof current === 'object' && !Array.isArray(current)
-      ? { ...(current as Record<string, unknown>) }
-      : { ...(PARENT_DEFAULTS[head] ?? {}) };
-  target[head] = parent;
-  setPath(parent, rest.join('.'), value);
-}
 
 /**
  * Validates proposals one by one against the full profile schema and merges the valid ones into a draft.
@@ -83,8 +56,7 @@ export function applyProposals(
       rejected.push({ path: p.path, reason: 'invalid_json' });
       continue;
     }
-    const candidate = structuredClone(merged);
-    setPath(candidate, p.path, value);
+    const candidate = setFact(merged, p.path, value);
     if (!ApplicantProfile.safeParse(candidate).success) {
       rejected.push({ path: p.path, reason: 'schema_mismatch' });
       continue;
@@ -97,10 +69,5 @@ export function applyProposals(
 
 /** Which catalog facts already have a value — sent to the model instead of the values themselves (minimization). */
 export function knownFacts(profile: ApplicantProfileInput): string[] {
-  const get = (path: string): unknown =>
-    path.split('.').reduce<unknown>((acc, k) => (acc && typeof acc === 'object' ? (acc as Record<string, unknown>)[k] : undefined), profile);
-  return PROPOSABLE_FACTS.filter((f) => {
-    const v = get(f);
-    return v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0);
-  });
+  return PROPOSABLE_FACTS.filter((f) => isAnswered(getFact(profile, f)));
 }

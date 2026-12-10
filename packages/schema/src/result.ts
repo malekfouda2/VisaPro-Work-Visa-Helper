@@ -92,6 +92,8 @@ export const ScreeningReport = z.object({
   outOfScope: z.array(z.object({ id: z.string(), name: z.string(), reason: z.string(), sourceUrls: z.array(z.string()) })),
   advisories: z.array(Advisory),
   nextQuestions: z.array(NextQuestion),
+  /** Distinct unknown facts for the pathways in focus; nextQuestions is the top few of these. */
+  openQuestions: z.number().int().nonnegative(),
   disclaimer: z.string(),
 });
 export type ScreeningReport = z.infer<typeof ScreeningReport>;

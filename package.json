@@ -3,13 +3,16 @@
   "private": true,
   "version": "0.1.0",
   "packageManager": "pnpm@11.1.1",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:acceptance": "pnpm --filter @visapath/rulesets test -- acceptance",
-    "eval:ai": "pnpm --filter @visapath/ai eval"
+    "eval:ai": "pnpm --filter @visapath/ai eval",
+    "e2e": "pnpm --filter @visapath/web e2e:stack"
   },
   "devDependencies": {
     "turbo": "^2.3.0",

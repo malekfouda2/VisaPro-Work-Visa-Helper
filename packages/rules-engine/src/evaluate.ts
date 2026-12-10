@@ -16,7 +16,7 @@ import {
 } from '@visapath/schema';
 import { derive } from './derive';
 import { evalExpr, type EvalContext } from './expr';
-import { planNextQuestions } from './planner';
+import { countOpenQuestions, planNextQuestions } from './planner';
 import { andOutcome, orOutcome, type Outcome } from './tri';
 
 export interface Registry {
@@ -252,6 +252,7 @@ export function evaluateAll(profileInput: unknown, registry: Registry, opts: Eva
       .map(({ id, name, reason, sourceUrls }) => ({ id, name, reason, sourceUrls })),
     advisories: evaluateAdvisories(registry.advisories, ctx),
     nextQuestions: planNextQuestions(results),
+    openQuestions: countOpenQuestions(results),
     disclaimer: DISCLAIMER,
   };
 }

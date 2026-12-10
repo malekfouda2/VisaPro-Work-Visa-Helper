@@ -67,6 +67,14 @@ describe('configuration', () => {
     expect(loadConfig({ ...base }).KEY_PROVIDER).toBe('local');
   });
 
+  it('trusts proxies by hop count only; a blanket "true" is refused (X-Forwarded-For spoofing)', () => {
+    expect(loadConfig({ ...base }).TRUST_PROXY).toBe(0);
+    expect(loadConfig({ ...base, TRUST_PROXY: 'false' }).TRUST_PROXY).toBe(0);
+    expect(loadConfig({ ...base, TRUST_PROXY: '2' }).TRUST_PROXY).toBe(2);
+    expect(() => loadConfig({ ...base, TRUST_PROXY: 'true' })).toThrow(/TRUST_PROXY/);
+    expect(() => loadConfig({ ...base, TRUST_PROXY: '9' })).toThrow(/TRUST_PROXY/);
+  });
+
   it('refuses the local key provider in production', () => {
     expect(() => loadConfig({ ...base, NODE_ENV: 'production' })).toThrow(/KEY_PROVIDER/);
   });

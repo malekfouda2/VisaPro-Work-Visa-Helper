@@ -74,7 +74,9 @@ class AppModule {
 export async function createApp(config: AppConfig, deps: AppDeps = {}): Promise<NestFastifyApplication> {
   const adapter = new FastifyAdapter({
     bodyLimit: 256 * 1024,
-    trustProxy: config.TRUST_PROXY,
+    // Hop count, never `true`: only the nearest N hops (our own proxies) are trusted, so a client-supplied
+    // X-Forwarded-For entry can never become the rate-limit key. Same semantics as Fastify's numeric option.
+    trustProxy: config.TRUST_PROXY > 0 ? (_addr: string, hop: number) => hop < config.TRUST_PROXY : false,
     requestIdHeader: false, // never trust client-supplied request ids
     genReqId: () => randomUUID(),
     logger:

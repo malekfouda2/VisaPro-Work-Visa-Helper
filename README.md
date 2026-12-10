@@ -14,7 +14,9 @@ The source of truth is `us-work-visa-eligibility-knowledge-base.md` (KB v1.0.0).
 | `packages/rulesets` | Versioned rulesets (28 classifications), datasets with provenance, question catalog, advisories, out-of-scope registry, treaty importer, **T01–T24 acceptance + boundary tests** |
 | `packages/ai` | Claude gateway + AI tasks (intake extraction, document extraction, result explanation, question translation, evidence mapping), guardrails, fake client, live eval harness |
 | `apps/api` | NestJS + Fastify API: anonymous sessions, consent, encrypted profiles/evaluations, AI endpoints, document intake, attorney handoff, export/erasure, audit |
-| `apps/web`, `apps/worker` | Later phases |
+| `packages/i18n` | Message catalogs (en, es, ar, hi, zh, pt, fr) with key/placeholder parity tests, locale negotiation, RTL |
+| `apps/web` | Next.js 15 applicant app: goal-first landing, consent, intake (form / chat / CV upload), results, attorney handoff, your data. Playwright e2e |
+| `apps/worker` | Later phase |
 | `infra/` | `docker-compose.yml` for local Postgres (pgvector), Redis and ClamAV |
 
 ## Commands
@@ -35,6 +37,16 @@ pnpm --filter @visapath/api dev               # runtime role (DATABASE_URL), RLS
 pnpm --filter @visapath/api test:integration:db   # spins up a throwaway Postgres, runs 36 tests, tears down
 pnpm --filter @visapath/api purge             # retention job; schedule hourly
 ```
+
+Web (with the API running on :4000):
+
+```bash
+pnpm --filter @visapath/web dev               # http://localhost:3000, proxies /api/* to API_ORIGIN
+pnpm --filter @visapath/web test              # unit tests for formatting/parsing helpers
+pnpm --filter @visapath/web e2e:stack         # throwaway Postgres + API (AI off) + production build + Playwright
+```
+
+The e2e suite runs on desktop and mobile (Pixel 7) and covers the full journey in English and Arabic (RTL), axe WCAG 2.2 AA checks, keyboard skip link, CSP/framing headers, locale redirect and the session guard. Screenshots land in `apps/web/test-results/shots/`.
 
 ## API (v1)
 
@@ -67,6 +79,16 @@ pnpm --filter @visapath/api purge             # retention job; schedule hourly
 - **Config fails fast** and names the bad fields only, never their values.
 
 > Decision: plain SQL migrations + postgres.js instead of Drizzle. RLS policies, SECURITY DEFINER functions and triggers are clearer and reviewable in SQL; all queries are parameterized tagged templates.
+
+## Applicant app (phase 5)
+
+- **Goal first, no jargon.** The landing asks what the person wants to do; goals map to engine goals. Questions are asked one at a time, highest value first (deterministic planner), only for the pathways matching the chosen goals while any is open. "I don't know" is always offered and leaves the fact unknown.
+- **Three ways to answer, one profile.** Step-by-step form (works with AI off), free text, or CV upload. AI proposals are shown with the source quote and must be confirmed; nothing from AI is saved directly. A side panel shows everything understood so far, each with "Change".
+- **Results.** Goal-matched pathways first, grouped by status, with a stamp (shape + colour + text) as the one expressive element. Pathways to act on get full cards; "need info" / "not a fit" start compact; other pathways and the not-yet-screened list are collapsed. Every card has the requirements checklist and labelled official sources. No scores or odds.
+- **Attorney handoff.** A preview of exactly what is shared, then a separate `attorney_share` consent.
+- **Your data.** JSON export; deletion behind a typed confirmation.
+- **Security.** Same-origin `/api` rewrite (first-party cookie, Origin allowlist still applies); per-request nonce CSP with `strict-dynamic`, no third-party origins; `X-Frame-Options: DENY`, `nosniff`, no `X-Powered-By`, HSTS in production. Behind the rewrite, set the API's `TRUST_PROXY` to the number of proxies in front of it (e.g. `2` for web + load balancer); a blanket `true` is refused because it would let clients spoof `X-Forwarded-For` to dodge rate limits.
+- **i18n.** Seven locales; Arabic is RTL throughout (logical CSS properties, mirrored stamp). Engine text (criteria, sources) stays in English and is marked `lang="en"`; AI explanations are translated when AI is on. **Translations are machine-quality and need native review before launch.**
 
 ## AI layer (phase 4)
 

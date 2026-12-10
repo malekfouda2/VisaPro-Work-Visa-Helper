@@ -1,0 +1,175 @@
+@import 'tailwindcss';
+
+/*
+ * VisaPath tokens. Subject: immigration paperwork read by anxious people, often in a second language.
+ * Cool security-paper ground, ink-blue text, and one expressive element: the status stamp.
+ */
+@theme {
+  --color-paper: #edf1ed;
+  --color-sheet: #fafbf8;
+  --color-ink: #16233a;
+  --color-ink-2: #46546a;
+  --color-rule: #c4cec6;
+  --color-rule-strong: #8e9b92;
+  --color-focus: #1f4e8c;
+
+  --color-met: #1d6a45;
+  --color-cond: #1f4e8c;
+  --color-review: #5b3a9e;
+  --color-unknown: #7a5900;
+  --color-unmet: #a3312f;
+  --color-muted: #5f6b66;
+
+  --font-sans: 'Public Sans Variable', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', 'Noto Sans', 'Noto Sans Devanagari', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.6;
+  --text-display: clamp(2.1rem, 1.4rem + 3vw, 3.25rem);
+  --text-display--line-height: 1.08;
+
+  --radius-sheet: 10px;
+}
+
+/* Element defaults live in the base layer so Tailwind utilities (e.g. on link-buttons) always win. */
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    font-feature-settings: 'kern', 'tnum' 0;
+    min-height: 100dvh;
+  }
+
+  /* Arabic, Devanagari and CJK need more line height than Latin at the same size. */
+  html[lang='ar'] body,
+  html[lang='hi'] body {
+    line-height: 1.8;
+  }
+  html[lang='zh'] body {
+    line-height: 1.75;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  ::selection {
+    background: #cfd9ee;
+  }
+
+  a {
+    color: var(--color-cond);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+  }
+  a:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+/* The stamp: the one expressive element. Double ink rule, slight rotation, worn edge. */
+.stamp {
+  --ink: var(--color-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.3em 0.75em 0.32em;
+  color: var(--ink);
+  font-weight: 750;
+  font-size: 0.9rem;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  border: 2px solid currentColor;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 2px var(--color-sheet),
+    inset 0 0 0 3.5px currentColor;
+  transform: rotate(-2.5deg);
+  transform-origin: center;
+  -webkit-mask-image: radial-gradient(circle at 30% 40%, #000 62%, rgb(0 0 0 / 0.82) 63%, #000 64%),
+    repeating-linear-gradient(115deg, #000 0 3px, rgb(0 0 0 / 0.86) 3px 4px);
+  -webkit-mask-composite: source-in;
+  mask-image: radial-gradient(circle at 30% 40%, #000 62%, rgb(0 0 0 / 0.82) 63%, #000 64%),
+    repeating-linear-gradient(115deg, #000 0 3px, rgb(0 0 0 / 0.86) 3px 4px);
+  mask-composite: intersect;
+}
+[dir='rtl'] .stamp {
+  transform: rotate(2.5deg);
+}
+.stamp[data-tone='met'] { --ink: var(--color-met); }
+.stamp[data-tone='cond'] { --ink: var(--color-cond); }
+.stamp[data-tone='review'] { --ink: var(--color-review); }
+.stamp[data-tone='unknown'] { --ink: var(--color-unknown); }
+.stamp[data-tone='unmet'] { --ink: var(--color-unmet); }
+
+/* A stamp lands once when results first appear: the single orchestrated moment. */
+@media (prefers-reduced-motion: no-preference) {
+  .stamp[data-land='true'] {
+    animation: stamp-land 420ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+    animation-delay: calc(var(--i, 0) * 70ms + 150ms);
+  }
+}
+@keyframes stamp-land {
+  from {
+    opacity: 0;
+    transform: rotate(-9deg) scale(1.35);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-2.5deg) scale(1);
+  }
+}
+
+/* Criterion marks: shape + color + text, never color alone. */
+.mark {
+  --ink: var(--color-muted);
+  color: var(--ink);
+}
+.mark[data-tone='met'] { --ink: var(--color-met); }
+.mark[data-tone='unmet'] { --ink: var(--color-unmet); }
+.mark[data-tone='unknown'] { --ink: var(--color-unknown); }
+.mark[data-tone='review'] { --ink: var(--color-review); }
+
+@media print {
+  html,
+  body {
+    background: #fff;
+  }
+  .no-print {
+    display: none !important;
+  }
+  details {
+    display: block;
+  }
+  details > summary {
+    display: none;
+  }
+  details > :not(summary) {
+    display: block !important;
+  }
+  .stamp {
+    transform: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  a[href^='http']::after {
+    content: ' (' attr(href) ')';
+    font-size: 0.8em;
+    word-break: break-all;
+  }
+}
