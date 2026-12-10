@@ -1,0 +1,39 @@
+{
+  "name": "@visapath/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "tsup",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run test/unit",
+    "test:integration": "vitest run test/integration",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "purge": "tsx scripts/purge.ts",
+    "test:integration:db": "docker compose -f ../../infra/docker-compose.test.yml up -d --wait && vitest run test/integration; s=$?; docker compose -f ../../infra/docker-compose.test.yml down -v; exit $s"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.0.0",
+    "@fastify/cors": "^11.0.0",
+    "@fastify/helmet": "^13.0.0",
+    "@fastify/rate-limit": "^10.2.0",
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/core": "^11.0.0",
+    "@nestjs/platform-fastify": "^11.0.0",
+    "@visapath/rules-engine": "workspace:*",
+    "@visapath/rulesets": "workspace:*",
+    "@visapath/schema": "workspace:*",
+    "fastify": "^5.2.0",
+    "ioredis": "^5.4.0",
+    "postgres": "^3.4.5",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "tsup": "^8.3.0",
+    "tsx": "^4.19.0"
+  }
+}

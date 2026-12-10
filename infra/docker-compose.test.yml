@@ -1,0 +1,18 @@
+# Ephemeral database for integration tests (tmpfs, throwaway credentials, separate port).
+name: visapath-test
+services:
+  postgres-test:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: visapath_test
+      POSTGRES_USER: visapath_owner
+      POSTGRES_PASSWORD: test_owner_pw
+      APP_DB_PASSWORD: test_app_pw
+    ports: ["127.0.0.1:55432:5432"]
+    tmpfs: [/var/lib/postgresql/data]
+    volumes:
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U visapath_owner -d visapath_test"]
+      interval: 2s
+      retries: 30
