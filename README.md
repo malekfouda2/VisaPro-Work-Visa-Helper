@@ -12,9 +12,10 @@ The source of truth is `us-work-visa-eligibility-knowledge-base.md` (KB v1.0.0).
 | `packages/schema` | Zod schemas: `ApplicantProfile` (KB §1.3 + extensions), rule AST / `Criterion` / `Classification` / `Dataset` (KB §7.1), results (KB §7.2) |
 | `packages/rules-engine` | Pure, I/O-free evaluator: Kleene 3-valued logic, calendar date math, derived facts, status derivation, question planner |
 | `packages/rulesets` | Versioned rulesets (28 classifications), datasets with provenance, question catalog, advisories, out-of-scope registry, treaty importer, **T01–T24 acceptance + boundary tests** |
-| `apps/api` | NestJS + Fastify API: anonymous sessions, consent, encrypted profiles/evaluations, attorney handoff, export/erasure, audit |
+| `packages/ai` | Claude gateway + AI tasks (intake extraction, document extraction, result explanation, question translation, evidence mapping), guardrails, fake client, live eval harness |
+| `apps/api` | NestJS + Fastify API: anonymous sessions, consent, encrypted profiles/evaluations, AI endpoints, document intake, attorney handoff, export/erasure, audit |
 | `apps/web`, `apps/worker` | Later phases |
-| `infra/` | `docker-compose.yml` for local Postgres (pgvector) + Redis |
+| `infra/` | `docker-compose.yml` for local Postgres (pgvector), Redis and ClamAV |
 
 ## Commands
 
@@ -31,7 +32,7 @@ API (after the DB is up):
 set -a; . ./.env; set +a
 pnpm --filter @visapath/api db:migrate        # OWNER role (DATABASE_URL_MIGRATOR)
 pnpm --filter @visapath/api dev               # runtime role (DATABASE_URL), RLS-enforced
-pnpm --filter @visapath/api test:integration:db   # spins up a throwaway Postgres, runs 21 tests, tears down
+pnpm --filter @visapath/api test:integration:db   # spins up a throwaway Postgres, runs 36 tests, tears down
 pnpm --filter @visapath/api purge             # retention job; schedule hourly
 ```
 
@@ -49,6 +50,11 @@ pnpm --filter @visapath/api purge             # retention job; schedule hourly
 | PUT / GET | `/v1/profile` | versioned, encrypted; requires `data_processing` consent |
 | POST | `/v1/evaluations`, GET `/v1/evaluations/:id` | runs the engine on the latest profile; stored encrypted |
 | POST / GET | `/v1/handoffs` | attorney handoff snapshot; requires `attorney_share` consent |
+| POST | `/v1/intake/messages` | free text → **proposed** facts with quotes; nothing saved until the applicant confirms via `PUT /v1/profile`. Needs `ai_processing` |
+| POST / GET | `/v1/documents?kind=cv` | raw PDF/PNG/JPEG body → scanned, extracted, discarded (never stored). Needs `document_processing` + `ai_processing` |
+| POST | `/v1/evaluations/:id/explanation` | plain-language explanation; AI (checked) with consent, deterministic template otherwise |
+| GET | `/v1/questions/:fact?locale=ar` | catalog question translated (cached); English is always the reviewed catalog text |
+| POST | `/v1/evidence-map` | O-1A / EB-1A / EB-2 evidence organizer for attorney review; never a determination |
 
 ## Security model (phase 3)
 
@@ -61,6 +67,32 @@ pnpm --filter @visapath/api purge             # retention job; schedule hourly
 - **Config fails fast** and names the bad fields only, never their values.
 
 > Decision: plain SQL migrations + postgres.js instead of Drizzle. RLS policies, SECURITY DEFINER functions and triggers are clearer and reviewable in SQL; all queries are parameterized tagged templates.
+
+## AI layer (phase 4)
+
+The rules engine decides; the model never does. Every AI feature is optional: with `AI_PROVIDER=disabled` (or no consent, or a model outage) the app falls back to the step-by-step form and deterministic explanations.
+
+- **One call shape.** Every task is a single schema-constrained call (`client.beta.messages.parse` + Zod structured output), no tools, Claude Opus 5.5 with per-task effort, prompt caching on a static system prompt, and server-side refusal fallback (`fallbacks: "default"`). Models and effort are config per task (`DEFAULT_TASK_SETTINGS`), changed only after running the evals.
+- **AI → profile boundary.** The model can only *propose* values for paths in the question catalog. Each proposal is re-validated against `ApplicantProfile`; anything else is discarded. Proposals carry a source quote and `self_reported` / `document_provided` provenance and are shown to the applicant to confirm. Nothing is saved by an AI call.
+- **Prompt-injection defense.** Applicant text and documents are wrapped as untrusted data (wrapper-escape neutralised), the system prompt says they are never instructions, no tools exist to abuse, and the output schema can't express a decision.
+- **Data minimization.** Emails, phone/account/passport/SSN-like numbers are redacted before free text is sent. The explainer sees engine output only, never the profile. Documents go to the model as document/image blocks and are never written to disk, object storage or the DB.
+- **Output checking.** Explanations are checked against the engine report (no unknown/missing pathways, sources only from that pathway, no "you qualify"/odds/percentages/guarantees); one retry with feedback, then the deterministic template. Translations must keep option values unchanged.
+- **Documents.** Type decided by magic bytes and must match `Content-Type`; size limit; ClamAV scan that **fails closed**; production refuses to start without a scanner.
+- **Metrics, not content.** `ai_calls` stores task, model, prompt version, outcome, tokens and latency — never prompts or responses.
+
+### Evals (record once, replay free)
+
+Four suites: extraction precision/recall, prompt-injection resistance, explanation faithfulness, multilingual output (es/ar/zh). Scoring and guardrails always run locally; only model responses are recorded.
+
+```bash
+pnpm eval:ai                       # replay from packages/ai/evals/recordings.json — free, no credentials, CI-safe
+pnpm eval:ai --record --batch      # record anything missing via the Message Batches API (~50% price, takes minutes)
+pnpm eval:ai --record              # same, live calls (faster, full price, refusal fallback on)
+pnpm eval:ai --rerecord --batch    # start over after changing a prompt, model or effort
+pnpm eval:ai injection             # one suite
+```
+
+Recording needs credentials: `ant auth login` (or set `ANTHROPIC_API_KEY`). Each recording is keyed by task + model settings + prompt + input + output schema, so any change makes replay fail as **stale** instead of passing on old answers. Commit `recordings.json` with the change that produced it.
 
 ## Engine guarantees
 

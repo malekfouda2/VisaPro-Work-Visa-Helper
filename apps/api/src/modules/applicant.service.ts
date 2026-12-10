@@ -11,7 +11,7 @@ import type { ApplicantContext } from '../security/session.service';
 export type ConsentKind = 'data_processing' | 'ai_processing' | 'document_processing' | 'attorney_share';
 
 /** AAD strings bind each ciphertext to its exact row; a copied blob fails authentication elsewhere. */
-const aad = {
+export const aad = {
   profile: (sessionId: string, version: number) => `applicant_profiles:${sessionId}:${version}`,
   evaluation: (sessionId: string, id: string) => `evaluations:${sessionId}:${id}`,
   handoff: (id: string) => `attorney_handoffs:${id}`,
@@ -28,7 +28,7 @@ export class ApplicantService {
     @Inject(KEY_PROVIDER) private readonly keys: KeyProvider,
   ) {}
 
-  private scope<T>(a: ApplicantContext, fn: (tx: Tx) => Promise<T>) {
+  scope<T>(a: ApplicantContext, fn: (tx: Tx) => Promise<T>) {
     return this.db.withScope({ sessionId: a.sessionId, role: 'applicant' }, fn);
   }
 
@@ -38,7 +38,7 @@ export class ApplicantService {
     return rows[0] ?? null;
   }
 
-  private async requireConsent(tx: Tx, kind: ConsentKind): Promise<string> {
+  async requireConsent(tx: Tx, kind: ConsentKind): Promise<string> {
     const c = await this.latestConsent(tx, kind);
     if (!c?.granted) throw new ForbiddenException({ error: 'consent_required', consent: kind });
     return c.id;
@@ -79,7 +79,7 @@ export class ApplicantService {
     });
   }
 
-  private async loadLatestProfile(tx: Tx, a: ApplicantContext): Promise<{ version: number; profile: ApplicantProfile } | null> {
+  async loadLatestProfile(tx: Tx, a: ApplicantContext): Promise<{ version: number; profile: ApplicantProfile } | null> {
     const rows = await tx<{ version: number; payload_enc: Buffer }[]>`
       SELECT version, payload_enc FROM applicant_profiles ORDER BY version DESC LIMIT 1`;
     const row = rows[0];

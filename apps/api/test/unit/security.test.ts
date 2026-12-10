@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { sniffMime } from '../../src/documents/scanner';
 import { loadConfig } from '../../src/config';
 import { decryptJson, encryptJson, LocalKeyProvider, newDataKey } from '../../src/crypto/envelope';
 import { hashToken } from '../../src/security/session.service';
@@ -70,6 +71,14 @@ describe('configuration', () => {
     expect(() => loadConfig({ ...base, NODE_ENV: 'production' })).toThrow(/KEY_PROVIDER/);
   });
 
+  it('refuses to accept documents without malware scanning in production', () => {
+    expect(() => loadConfig({ ...base, NODE_ENV: 'production', MALWARE_SCANNER: 'none' })).toThrow(/MALWARE_SCANNER/);
+  });
+
+  it('keeps AI off unless explicitly enabled', () => {
+    expect(loadConfig(base).AI_PROVIDER).toBe('disabled');
+  });
+
   it('refuses insecure cookies in production', () => {
     expect(() => loadConfig({ ...base, NODE_ENV: 'production', COOKIE_SECURE: 'false' })).toThrow(/COOKIE_SECURE/);
   });
@@ -81,5 +90,16 @@ describe('configuration', () => {
     } catch (e) {
       expect(String(e)).not.toContain(secret);
     }
+  });
+});
+
+describe('document type sniffing', () => {
+  it('decides type by magic bytes, not by name or header', () => {
+    expect(sniffMime(Buffer.from('%PDF-1.7 rest'))).toBe('application/pdf');
+    expect(sniffMime(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]))).toBe('image/png');
+    expect(sniffMime(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe('image/jpeg');
+    expect(sniffMime(Buffer.from('MZ\x90\x00 windows exe'))).toBeNull();
+    expect(sniffMime(Buffer.from('<svg onload=alert(1)>'))).toBeNull();
+    expect(sniffMime(Buffer.alloc(0))).toBeNull();
   });
 });

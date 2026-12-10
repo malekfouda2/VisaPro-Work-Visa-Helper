@@ -20,5 +20,9 @@ services:
     image: redis:7-alpine
     command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}"]
     ports: ["127.0.0.1:6379:6379"]
+  # Malware scanning for document uploads (MALWARE_SCANNER=clamd). First start downloads signatures (~1-2 min).
+  clamav:
+    image: clamav/clamav:stable
+    ports: ["127.0.0.1:3310:3310"]
 volumes:
   pgdata:

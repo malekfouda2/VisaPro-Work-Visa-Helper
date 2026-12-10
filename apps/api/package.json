@@ -22,6 +22,7 @@
     "@nestjs/common": "^11.0.0",
     "@nestjs/core": "^11.0.0",
     "@nestjs/platform-fastify": "^11.0.0",
+    "@visapath/ai": "workspace:*",
     "@visapath/rules-engine": "workspace:*",
     "@visapath/rulesets": "workspace:*",
     "@visapath/schema": "workspace:*",

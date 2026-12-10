@@ -8,7 +8,8 @@
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "test:acceptance": "pnpm --filter @visapath/rulesets test -- acceptance"
+    "test:acceptance": "pnpm --filter @visapath/rulesets test -- acceptance",
+    "eval:ai": "pnpm --filter @visapath/ai eval"
   },
   "devDependencies": {
     "turbo": "^2.3.0",

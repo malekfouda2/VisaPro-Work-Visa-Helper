@@ -21,6 +21,14 @@ const EnvSchema = z
     COOKIE_SECURE: bool.default('true'),
     SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
     TRUST_PROXY: bool.default('false'),
+    /** 'disabled' keeps the app fully usable: forms + deterministic templates, no third-party AI calls. */
+    AI_PROVIDER: z.enum(['anthropic', 'disabled']).default('disabled'),
+    /** Optional: without it the Anthropic SDK resolves credentials itself (e.g. an `ant auth login` profile). */
+    ANTHROPIC_API_KEY: z.string().optional(),
+    MALWARE_SCANNER: z.enum(['clamd', 'none']).default('none'),
+    CLAMD_HOST: z.string().default('127.0.0.1'),
+    CLAMD_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
+    DOCUMENT_MAX_BYTES: z.coerce.number().int().min(1024).max(20 * 1024 * 1024).default(10 * 1024 * 1024),
   })
   .superRefine((env, ctx) => {
     if (env.KEY_PROVIDER === 'local') {
@@ -30,6 +38,9 @@ const EnvSchema = z
       if (!env.LOCAL_MASTER_KEYS) {
         ctx.addIssue({ code: 'custom', path: ['LOCAL_MASTER_KEYS'], message: 'required when KEY_PROVIDER=local' });
       }
+    }
+    if (env.NODE_ENV === 'production' && env.MALWARE_SCANNER === 'none') {
+      ctx.addIssue({ code: 'custom', path: ['MALWARE_SCANNER'], message: 'document scanning is required in production' });
     }
     if (env.NODE_ENV === 'production' && !env.COOKIE_SECURE) {
       ctx.addIssue({ code: 'custom', path: ['COOKIE_SECURE'], message: 'must be true in production' });

@@ -25,6 +25,8 @@ export function getFact(facts: Record<string, unknown>, path: string): unknown {
     if (cur === null || cur === undefined || typeof cur !== 'object') return null;
     cur = (cur as Record<string, unknown>)[key];
   }
+  // Blank strings are "not answered" — unknown, never a definite (failing) value.
+  if (typeof cur === 'string' && cur.trim() === '') return null;
   return cur === undefined ? null : cur;
 }
 

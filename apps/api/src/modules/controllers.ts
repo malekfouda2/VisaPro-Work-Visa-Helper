@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Res, ServiceUnavailableException, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Inject, Param, Post, Put, Query, Res, ServiceUnavailableException, UnsupportedMediaTypeException, UseGuards } from '@nestjs/common';
+import { SUPPORTED_LOCALES } from '@visapath/ai';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import { evaluateAll } from '@visapath/rules-engine';
 import { questions, registry } from '@visapath/rulesets';
@@ -10,7 +11,9 @@ import { DB, type Db } from '../db/db';
 import { Applicant, clearSessionCookie, SessionGuard, setSessionCookie } from '../security/guards';
 import { SessionService, type ApplicantContext } from '../security/session.service';
 import { ZodPipe } from '../security/validation';
+import { AiService } from './ai.service';
 import { ApplicantService } from './applicant.service';
+import { DOCUMENT_MIME_TYPES } from '../documents/scanner';
 
 const Uuid = z.string().uuid();
 const CreateSessionBody = z.object({ locale: z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/).default('en') }).strict().default({});
@@ -163,5 +166,80 @@ export class ApplicantController {
   @Get('handoffs')
   handoffs(@Applicant() a: ApplicantContext) {
     return this.applicant.listHandoffs(a);
+  }
+}
+
+const Locale = z.enum(SUPPORTED_LOCALES);
+const IntakeBody = z.object({ message: z.string().trim().min(1).max(4000), locale: Locale.default('en') }).strict();
+const ExplainBody = z.object({ locale: Locale.default('en') }).strict();
+const EvidenceBody = z.object({ target: z.enum(['O1A', 'EB1A', 'EB2_EXCEPTIONAL']) }).strict();
+const DocumentKindQuery = z.object({ kind: z.enum(['cv', 'degree', 'offer_letter', 'pay_record', 'other']) }).strict();
+const PhraseQuery = z.object({ locale: Locale.default('en') }).strict();
+const FactParam = z.string().regex(/^[A-Za-z][A-Za-z0-9.]{0,80}$/);
+
+/** Public: catalog questions translated for the UI. No personal data involved; results cached per (fact, locale). */
+@Controller('v1/questions')
+export class QuestionController {
+  constructor(@Inject(AiService) private readonly ai: AiService) {}
+
+  @Get(':fact')
+  @RouteConfig({ rateLimit: { max: 60, timeWindow: '1 minute' } })
+  phrase(@Param('fact', new ZodPipe(FactParam)) fact: string, @Query(new ZodPipe(PhraseQuery)) q: z.infer<typeof PhraseQuery>) {
+    return this.ai.phrase(fact, q.locale);
+  }
+}
+
+@Controller('v1')
+@UseGuards(SessionGuard)
+export class AiController {
+  constructor(@Inject(AiService) private readonly ai: AiService) {}
+
+  /** Free-text intake → proposed facts for the applicant to confirm. Nothing is saved by this call. */
+  @Post('intake/messages')
+  @HttpCode(200)
+  @RouteConfig({ rateLimit: { max: 10, timeWindow: '1 minute' } })
+  intake(@Applicant() a: ApplicantContext, @Body(new ZodPipe(IntakeBody)) body: z.infer<typeof IntakeBody>) {
+    return this.ai.intakeMessage(a, body.message, body.locale);
+  }
+
+  /** Raw file body (application/pdf, image/png, image/jpeg). Scanned, extracted, then discarded — never stored. */
+  @Post('documents')
+  @HttpCode(201)
+  @RouteConfig({ rateLimit: { max: 5, timeWindow: '1 minute' } })
+  upload(
+    @Applicant() a: ApplicantContext,
+    @Query(new ZodPipe(DocumentKindQuery)) q: z.infer<typeof DocumentKindQuery>,
+    @Headers('content-type') contentType: string | undefined,
+    @Body() body: unknown,
+  ) {
+    if (!Buffer.isBuffer(body) || body.length === 0) {
+      throw new UnsupportedMediaTypeException({ error: 'unsupported_document_type', allowed: [...DOCUMENT_MIME_TYPES] });
+    }
+    return this.ai.uploadDocument(a, q.kind, (contentType ?? '').split(';')[0]!.trim().toLowerCase(), body);
+  }
+
+  @Get('documents')
+  documents(@Applicant() a: ApplicantContext) {
+    return this.ai.listDocuments(a);
+  }
+
+  /** Plain-language explanation of a stored evaluation. Falls back to the deterministic template without AI consent. */
+  @Post('evaluations/:id/explanation')
+  @HttpCode(200)
+  @RouteConfig({ rateLimit: { max: 10, timeWindow: '1 minute' } })
+  explain(
+    @Applicant() a: ApplicantContext,
+    @Param('id', new ZodPipe(Uuid)) id: string,
+    @Body(new ZodPipe(ExplainBody)) body: z.infer<typeof ExplainBody>,
+  ) {
+    return this.ai.explain(a, id, body.locale);
+  }
+
+  /** Organizes achievements against O-1A / EB-1A / EB-2 categories for attorney review. Never a determination. */
+  @Post('evidence-map')
+  @HttpCode(200)
+  @RouteConfig({ rateLimit: { max: 5, timeWindow: '1 minute' } })
+  evidence(@Applicant() a: ApplicantContext, @Body(new ZodPipe(EvidenceBody)) body: z.infer<typeof EvidenceBody>) {
+    return this.ai.evidenceMap(a, body.target);
   }
 }

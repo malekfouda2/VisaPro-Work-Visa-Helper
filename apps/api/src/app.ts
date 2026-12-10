@@ -11,8 +11,11 @@ import { Redis } from 'ioredis';
 import { CONFIG, type AppConfig } from './config';
 import { KEY_PROVIDER, LocalKeyProvider, type KeyProvider } from './crypto/envelope';
 import { createDb, DB, type Db } from './db/db';
+import { ClaudeClient, type LlmClient } from '@visapath/ai';
+import { ClamdScanner, DOCUMENT_MIME_TYPES, MALWARE_SCANNER, NoopScanner, type MalwareScanner } from './documents/scanner';
+import { AiService, LLM } from './modules/ai.service';
 import { ApplicantService } from './modules/applicant.service';
-import { ApplicantController, HealthController, MetaController, SessionController } from './modules/controllers';
+import { AiController, ApplicantController, HealthController, MetaController, QuestionController, SessionController } from './modules/controllers';
 import { OriginGuard, SessionGuard } from './security/guards';
 import { SessionService } from './security/session.service';
 import { ErrorFilter } from './security/validation';
@@ -27,6 +30,18 @@ class DbLifecycle implements OnApplicationShutdown {
 export interface AppDeps {
   db?: Db;
   keys?: KeyProvider;
+  /** null = AI disabled. Omit to build from config. */
+  llm?: LlmClient | null;
+  scanner?: MalwareScanner;
+}
+
+function buildLlm(config: AppConfig): LlmClient | null {
+  if (config.AI_PROVIDER !== 'anthropic') return null;
+  return new ClaudeClient(config.ANTHROPIC_API_KEY ? { apiKey: config.ANTHROPIC_API_KEY } : {});
+}
+
+function buildScanner(config: AppConfig): MalwareScanner {
+  return config.MALWARE_SCANNER === 'clamd' ? new ClamdScanner(config.CLAMD_HOST, config.CLAMD_PORT) : new NoopScanner();
 }
 
 @Module({})
@@ -34,15 +49,20 @@ class AppModule {
   static register(config: AppConfig, deps: AppDeps): DynamicModule {
     const db = deps.db ?? createDb(config.DATABASE_URL, config.DATABASE_POOL_MAX);
     const keys = deps.keys ?? new LocalKeyProvider(config.LOCAL_MASTER_KEYS ?? '');
+    const llm = deps.llm !== undefined ? deps.llm : buildLlm(config);
+    const scanner = deps.scanner ?? buildScanner(config);
     return {
       module: AppModule,
-      controllers: [HealthController, MetaController, SessionController, ApplicantController],
+      controllers: [HealthController, MetaController, QuestionController, SessionController, ApplicantController, AiController],
       providers: [
         { provide: CONFIG, useValue: config },
         { provide: DB, useValue: db },
         { provide: KEY_PROVIDER, useValue: keys },
+        { provide: LLM, useValue: llm },
+        { provide: MALWARE_SCANNER, useValue: scanner },
         SessionService,
         ApplicantService,
+        AiService,
         SessionGuard,
         DbLifecycle,
         { provide: APP_GUARD, useClass: OriginGuard },
@@ -89,6 +109,12 @@ export async function createApp(config: AppConfig, deps: AppDeps = {}): Promise<
     timeWindow: '1 minute',
     ...(config.REDIS_URL ? { redis: new Redis(config.REDIS_URL, { maxRetriesPerRequest: 1, enableOfflineQueue: false }) } : {}),
   });
+
+  // Document uploads are raw bodies with a larger, route-specific size limit (all other routes keep 256 KB JSON).
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addContentTypeParser([...DOCUMENT_MIME_TYPES], { parseAs: 'buffer', bodyLimit: config.DOCUMENT_MAX_BYTES }, (_req, body, done) => done(null, body));
 
   app.useGlobalFilters(new ErrorFilter());
   app.enableShutdownHooks();
