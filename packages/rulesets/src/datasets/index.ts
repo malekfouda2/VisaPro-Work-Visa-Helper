@@ -1,4 +1,5 @@
-import type { Dataset } from '@visapath/schema';
+import { Dataset as DatasetSchema, type Dataset } from '@visapath/schema';
+import treatyJson from './treaty_countries.data.json';
 
 /**
  * Snapshot datasets from KB v1.0.0 (reference date 2026-12-10).
@@ -8,31 +9,10 @@ import type { Dataset } from '@visapath/schema';
 const SNAPSHOT = '2026-12-10';
 
 /**
- * PARTIAL treaty table — only the rows given in KB §2. An unlisted country is `unknown` and routes to
- * verification against the official DOS table; it is never rejected (KB §2, T22).
- * `null` = conditional treaty rules (e.g. United Kingdom) → verification/review.
+ * Treaty table lives in treaty_countries.data.json, written by `pnpm --filter @visapath/rulesets import:treaty`.
+ * Unlisted country → unknown + verification, never rejection (KB §2, T22). null = conditional rules.
  */
-export const treatyCountries: Dataset = {
-  id: 'treaty_countries',
-  version: '2026-12-10.partial',
-  description: 'E-1/E-2 treaty nationality (partial; verify against DOS table incl. footnotes and effective dates)',
-  sourceUrls: ['https://travel.state.gov/content/travel/en/us-visas/visa-information-resources/fees/treaty.html'],
-  publishedAt: null,
-  effectiveFrom: null,
-  retrievedAt: SNAPSHOT,
-  lastVerifiedAt: SNAPSHOT,
-  ttlDays: 30,
-  entries: {
-    EG: { e1: false, e2: true },
-    AU: { e1: true, e2: true },
-    JP: { e1: true, e2: true },
-    DE: { e1: true, e2: true },
-    CA: { e1: true, e2: true },
-    MX: { e1: true, e2: true },
-    IN: { e1: false, e2: false },
-    GB: { e1: null, e2: null },
-  },
-};
+export const treatyCountries: Dataset = DatasetSchema.parse(treatyJson);
 
 export const eb5Thresholds: Dataset = {
   id: 'eb5_thresholds',

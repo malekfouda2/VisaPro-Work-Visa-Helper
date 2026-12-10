@@ -1,0 +1,21 @@
+{
+  "id": "treaty_countries",
+  "version": "2026-12-10.partial",
+  "description": "E-1/E-2 treaty nationality (PARTIAL — KB §2 examples only; run the treaty importer with the official DOS table)",
+  "sourceUrls": ["https://travel.state.gov/content/travel/en/us-visas/visa-information-resources/fees/treaty.html"],
+  "publishedAt": null,
+  "effectiveFrom": null,
+  "retrievedAt": "2026-12-10",
+  "lastVerifiedAt": "2026-12-10",
+  "ttlDays": 30,
+  "entries": {
+    "AU": { "e1": true, "e2": true },
+    "CA": { "e1": true, "e2": true },
+    "DE": { "e1": true, "e2": true },
+    "EG": { "e1": false, "e2": true },
+    "GB": { "e1": null, "e2": null },
+    "IN": { "e1": false, "e2": false },
+    "JP": { "e1": true, "e2": true },
+    "MX": { "e1": true, "e2": true }
+  }
+}

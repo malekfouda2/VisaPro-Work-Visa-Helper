@@ -85,6 +85,7 @@ export type NextQuestion = z.infer<typeof NextQuestion>;
 
 export const ScreeningReport = z.object({
   rulesetVersion: z.string(),
+  rulesetHash: z.string().nullable(),
   evaluatedAt: z.string(),
   asOfDate: z.string(),
   results: z.array(ClassificationEvaluation),

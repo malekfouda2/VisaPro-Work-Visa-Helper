@@ -4,7 +4,20 @@
   "private": true,
   "type": "module",
   "main": "./src/index.ts",
-  "exports": { ".": "./src/index.ts" },
-  "scripts": { "typecheck": "tsc -p tsconfig.json", "test": "vitest run" },
-  "dependencies": { "@visapath/schema": "workspace:*", "@visapath/rules-engine": "workspace:*" }
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "import:treaty": "tsx scripts/import-treaty.ts",
+    "export": "tsx scripts/export-ruleset.ts"
+  },
+  "dependencies": {
+    "@visapath/schema": "workspace:*",
+    "@visapath/rules-engine": "workspace:*"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.0"
+  }
 }

@@ -21,6 +21,7 @@ export const DERIVED_INPUTS: Record<string, string[]> = {
   hasUSStemDegree: ['education'],
   postBachelorProgressiveMonths60: ['education', 'employment'],
   experienceMonths24: ['employment'],
+  experienceMonths36: ['employment'],
   outsideUSRelatedMonths12: ['employment'],
   outsideUSRelatedMonths60: ['employment'],
   l1ContinuousMonths: ['employment', 'intendedFilingDate'],
@@ -29,6 +30,7 @@ export const DERIVED_INPUTS: Record<string, string[]> = {
   o1aCriteriaCount: ['achievements'],
   eb1aCriteriaCount: ['achievements'],
   eb2ExceptionalCount: ['achievements'],
+  eb1bCriteriaCount: ['achievements'],
   hasMajorAward: ['achievements'],
   startupAgeMonths: ['startup.formationDate'],
   isVisitorStatus: ['currentUSStatus'],
@@ -43,6 +45,10 @@ const O1A_TYPES: AchievementType[] = [
   'scholarly_authorship', 'critical_role', 'high_salary',
 ];
 const EB1A_TYPES: AchievementType[] = [...O1A_TYPES, 'exhibition', 'commercial_success_performing_arts'];
+// EB-1B: major prizes, memberships, published material, judging, original research, scholarly authorship
+const EB1B_TYPES: AchievementType[] = [
+  'award', 'membership', 'published_material', 'judging', 'original_contribution', 'scholarly_authorship',
+];
 const EB2_EXCEPTIONAL_TYPES: AchievementType[] = [
   'academic_credential', 'ten_years_experience_letters', 'license_or_certification',
   'remuneration_exceptional', 'professional_membership', 'peer_recognition',
@@ -104,7 +110,7 @@ export function derive(profile: ApplicantProfile, asOf: string): Derived {
   const emp = profile.employment;
   if (emp === null) {
     for (const k of [
-      'postBachelorProgressiveMonths60', 'experienceMonths24', 'outsideUSRelatedMonths12', 'outsideUSRelatedMonths60',
+      'postBachelorProgressiveMonths60', 'experienceMonths24', 'experienceMonths36', 'outsideUSRelatedMonths12', 'outsideUSRelatedMonths60',
       'l1ContinuousMonths', 'eb1cContinuousMonths', 'l1PriorManagerialExecutive',
     ]) d[k] = null;
   } else {
@@ -126,11 +132,9 @@ export function derive(profile: ApplicantProfile, asOf: string): Derived {
       d.postBachelorProgressiveMonths60 = thresholdSafe(periods, 60, 'total');
     }
 
-    d.experienceMonths24 = thresholdSafe(
-      emp.map((e) => ({ interval: interval(e, asOf), qualifies: and3([e.relatedToTargetOccupation, fullTime(e)]) })),
-      24,
-      'total',
-    );
+    const relatedPeriods = emp.map((e) => ({ interval: interval(e, asOf), qualifies: and3([e.relatedToTargetOccupation, fullTime(e)]) }));
+    d.experienceMonths24 = thresholdSafe(relatedPeriods, 24, 'total');
+    d.experienceMonths36 = thresholdSafe(relatedPeriods, 36, 'total');
 
     const outside = emp.filter((e) => e.country !== 'US');
     const outsidePeriods = outside.map((e) => ({ interval: interval(e, asOf), qualifies: e.relatedToTargetOccupation }));
@@ -154,6 +158,7 @@ export function derive(profile: ApplicantProfile, asOf: string): Derived {
   d.o1aCriteriaCount = countDistinct(profile, O1A_TYPES);
   d.eb1aCriteriaCount = countDistinct(profile, EB1A_TYPES);
   d.eb2ExceptionalCount = countDistinct(profile, EB2_EXCEPTIONAL_TYPES);
+  d.eb1bCriteriaCount = countDistinct(profile, EB1B_TYPES);
   d.hasMajorAward = profile.achievements === null ? null : profile.achievements.some((a) => a.type === 'major_international_award');
 
   const formed = profile.startup?.formationDate ?? null;

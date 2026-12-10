@@ -21,6 +21,8 @@ import { andOutcome, orOutcome, type Outcome } from './tri';
 
 export interface Registry {
   version: string;
+  /** Content hash of rules + datasets (audit). */
+  hash?: string;
   classifications: Classification[];
   outOfScope: OutOfScopeClassification[];
   datasets: Dataset[];
@@ -241,6 +243,7 @@ export function evaluateAll(profileInput: unknown, registry: Registry, opts: Eva
 
   return {
     rulesetVersion: registry.version,
+    rulesetHash: registry.hash ?? null,
     evaluatedAt,
     asOfDate: ctx.asOf,
     results,

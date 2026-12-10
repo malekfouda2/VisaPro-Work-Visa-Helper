@@ -153,3 +153,26 @@ export function evalExpr(expr: Expr, ctx: EvalContext): ExprResult {
   const value = go(expr);
   return { value, missing, verification };
 }
+
+/** All fact paths referenced by an expression (static analysis; used for integrity checks and question coverage). */
+export function collectFacts(expr: Expr, out: Set<string> = new Set()): Set<string> {
+  switch (expr.op) {
+    case 'and':
+    case 'or':
+      expr.args.forEach((a) => collectFacts(a, out));
+      break;
+    case 'not':
+      collectFacts(expr.arg, out);
+      break;
+    case 'const':
+      break;
+    default:
+      out.add(expr.fact);
+  }
+  return out;
+}
+
+/** Expands `derived.*` facts to the profile inputs they depend on. */
+export function profileInputsOf(fact: string): string[] {
+  return fact.startsWith('derived.') ? (DERIVED_INPUTS[fact.slice('derived.'.length)] ?? []) : [fact];
+}
