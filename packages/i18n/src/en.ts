@@ -4,6 +4,7 @@ export const en = {
     title: 'VisaPath: check your U.S. work visa options',
     description: 'A free, private screening of U.S. work visa and green card pathways, with the official rule behind every result.',
   },
+  review: { banner: 'Review copy for testing. Use made-up details only. AI replies are scripted and file upload is off.' },
   nav: { home: 'VisaPath', yourData: 'Your data', language: 'Language', skip: 'Skip to main content' },
   common: {
     yes: 'Yes',
@@ -67,7 +68,7 @@ export const en = {
   intake: {
     title: 'Tell us about your situation',
     remaining: 'Questions left: about {n}',
-    modes: { label: 'How do you want to answer?', form: 'Answer questions', chat: 'Describe in your words', upload: 'Upload a CV' },
+    modes: { label: 'How do you want to answer?', form: 'Answer questions', chat: 'Chat with AI assistant', upload: 'Upload a CV' },
     aiOff: 'This option uses AI help, which is turned off.',
     docsOff: 'Uploading documents is turned off.',
     enableAi: 'Turn on AI help',

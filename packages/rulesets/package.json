@@ -15,7 +15,8 @@
   },
   "dependencies": {
     "@visapath/schema": "workspace:*",
-    "@visapath/rules-engine": "workspace:*"
+    "@visapath/rules-engine": "workspace:*",
+    "zod": "^3.24.0"
   },
   "devDependencies": {
     "tsx": "^4.19.0"

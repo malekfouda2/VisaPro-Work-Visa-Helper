@@ -116,6 +116,19 @@ pnpm eval:ai injection             # one suite
 
 Recording needs credentials: `ant auth login` (or set `ANTHROPIC_API_KEY`). Each recording is keyed by task + model settings + prompt + input + output schema, so any change makes replay fail as **stale** instead of passing on old answers. Commit `recordings.json` with the change that produced it.
 
+## Free review copy (Render + Neon)
+
+`render.yaml` deploys a review copy: scripted demo AI, uploads refused, a banner on every page, staff console
+off. Step-by-step guide: [docs/DEPLOY-RENDER.md](docs/DEPLOY-RENDER.md). Not a production setup.
+
+## Staff console (phase 6, in progress)
+
+Done in the API (68 integration tests): staff single sign-on (OIDC + PKCE, MFA required via `amr`), roles,
+attorney inbox with encrypted notes and case brief, rules studio with two-person publishing enforced in the
+database, review tasks, admin (staff, firms, analytics with small counts suppressed, audit log), and
+save-and-resume links by email. Not yet built: the background worker (source monitor, purge schedule), the
+admin web pages, the applicant resume page and their browser tests.
+
 ## Engine guarantees
 
 - **Unknown is never false.** Missing facts give `insufficient_information` plus targeted questions.

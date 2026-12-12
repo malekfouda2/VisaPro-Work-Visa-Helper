@@ -1,7 +1,7 @@
 import type { Tx } from '../db/db';
 
 export interface AuditEvent {
-  actorType: 'applicant' | 'attorney' | 'admin' | 'system';
+  actorType: 'applicant' | 'attorney' | 'admin' | 'system' | 'staff';
   actorId?: string | null;
   action: string;
   entity?: string;

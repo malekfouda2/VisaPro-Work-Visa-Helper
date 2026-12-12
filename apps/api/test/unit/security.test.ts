@@ -83,6 +83,15 @@ describe('configuration', () => {
     expect(() => loadConfig({ ...base, NODE_ENV: 'production', MALWARE_SCANNER: 'none' })).toThrow(/MALWARE_SCANNER/);
   });
 
+  it('review mode relaxes only the key provider, demo AI and scanner checks', () => {
+    const review = { ...base, NODE_ENV: 'production', REVIEW_MODE: 'true', AI_PROVIDER: 'demo', MALWARE_SCANNER: 'none', APP_PUBLIC_URL: 'https://review.example' };
+    expect(loadConfig(review).REVIEW_MODE).toBe(true);
+    expect(() => loadConfig({ ...review, REVIEW_MODE: 'false' })).toThrow(/KEY_PROVIDER/);
+    expect(() => loadConfig({ ...review, COOKIE_SECURE: 'false' })).toThrow(/COOKIE_SECURE/);
+    expect(() => loadConfig({ ...review, APP_PUBLIC_URL: 'http://review.example' })).toThrow(/APP_PUBLIC_URL/);
+    expect(() => loadConfig({ ...review, OIDC_REQUIRED_AMR: ' ' })).toThrow(/OIDC_REQUIRED_AMR/);
+  });
+
   it('keeps AI off unless explicitly enabled', () => {
     expect(loadConfig(base).AI_PROVIDER).toBe('disabled');
   });

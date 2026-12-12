@@ -1,8 +1,9 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Inject, Param, Post, Put, Query, Res, ServiceUnavailableException, UnsupportedMediaTypeException, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Inject, NotFoundException, Param, Post, Put, Query, Res, ServiceUnavailableException, UnsupportedMediaTypeException, UseGuards } from '@nestjs/common';
 import { SUPPORTED_LOCALES } from '@visapath/ai';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import { evaluateAll } from '@visapath/rules-engine';
-import { questions, registry } from '@visapath/rulesets';
+import { questions } from '@visapath/rulesets';
+import { RulesetService } from '../rules/ruleset.service';
 import { ApplicantProfile } from '@visapath/schema';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
@@ -14,6 +15,7 @@ import { ZodPipe } from '../security/validation';
 import { AiService } from './ai.service';
 import { ApplicantService } from './applicant.service';
 import { DOCUMENT_MIME_TYPES } from '../documents/scanner';
+import { ResumeService } from './resume.service';
 
 const Uuid = z.string().uuid();
 const CreateSessionBody = z.object({ locale: z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/).default('en') }).strict().default({});
@@ -24,6 +26,8 @@ const ConsentBody = z
     textVersion: z.string().min(1).max(40),
   })
   .strict();
+const ResumeLinkBody = z.object({ email: z.string().trim().email().max(254), locale: z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/).default('en') }).strict();
+const ResumeBody = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict();
 const HandoffBody = z.object({ orgId: Uuid.nullable().default(null) }).strict();
 /** Unknown keys are rejected so typos never silently become "unknown" answers. */
 const ProfileBody = ApplicantProfile.strict();
@@ -32,7 +36,10 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 @Controller()
 export class HealthController {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(RulesetService) private readonly rules: RulesetService,
+  ) {}
 
   @Get('healthz')
   health() {
@@ -46,14 +53,17 @@ export class HealthController {
     } catch {
       throw new ServiceUnavailableException({ status: 'not_ready' });
     }
-    return { status: 'ready', rulesetVersion: registry.version };
+    return { status: 'ready', rulesetVersion: (await this.rules.current()).version };
   }
 }
 
 @Controller('v1')
 export class MetaController {
+  constructor(@Inject(RulesetService) private readonly rules: RulesetService) {}
+
   @Get('ruleset')
-  ruleset() {
+  async ruleset() {
+    const registry = await this.rules.current();
     return {
       version: registry.version,
       hash: registry.hash,
@@ -74,8 +84,8 @@ export class MetaController {
   @Post('screenings/preview')
   @HttpCode(200)
   @RouteConfig({ rateLimit: { max: 30, timeWindow: '1 minute' } })
-  preview(@Body(new ZodPipe(ProfileBody)) profile: z.infer<typeof ProfileBody>) {
-    return evaluateAll(profile, registry, { evaluatedAt: today() });
+  async preview(@Body(new ZodPipe(ProfileBody)) profile: z.infer<typeof ProfileBody>) {
+    return evaluateAll(profile, await this.rules.current(), { evaluatedAt: today() });
   }
 }
 
@@ -85,7 +95,33 @@ export class SessionController {
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(ApplicantService) private readonly applicant: ApplicantService,
     @Inject(CONFIG) private readonly config: AppConfig,
+    @Inject(ResumeService) private readonly resume: ResumeService,
   ) {}
+
+  /** Emails a single-use link to continue elsewhere. The address is not stored. */
+  @Post('current/resume-link')
+  @HttpCode(202)
+  @UseGuards(SessionGuard)
+  @RouteConfig({ rateLimit: { max: 3, timeWindow: '1 minute' } })
+  async resumeLink(@Applicant() a: ApplicantContext, @Body(new ZodPipe(ResumeLinkBody)) b: z.infer<typeof ResumeLinkBody>) {
+    await this.resume.sendLink(a, b.email, b.locale);
+    return { sent: true };
+  }
+
+  @Get('resume-available')
+  resumeAvailable() {
+    return { available: this.resume.enabled };
+  }
+
+  /** Opens a resume link: this browser takes over the session; the old cookie stops working. */
+  @Post('resume')
+  @RouteConfig({ rateLimit: { max: 10, timeWindow: '1 minute' } })
+  async resumeSession(@Body(new ZodPipe(ResumeBody)) b: z.infer<typeof ResumeBody>, @Res({ passthrough: true }) reply: FastifyReply) {
+    const r = await this.resume.consume(b.token);
+    if (!r) throw new NotFoundException({ error: 'link_invalid_or_expired' });
+    setSessionCookie(reply, this.config, r.token, r.expiresAt);
+    return { resumed: true, expiresAt: r.expiresAt };
+  }
 
   @Post()
   @HttpCode(201)

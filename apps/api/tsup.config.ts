@@ -1,7 +1,7 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: { main: 'src/main.ts', migrate: 'scripts/migrate.ts', purge: 'scripts/purge.ts' },
+  entry: { main: 'src/main.ts', migrate: 'scripts/migrate.ts', purge: 'scripts/purge.ts', 'review-start': 'scripts/review-start.ts' },
   format: ['esm'],
   target: 'node22',
   platform: 'node',

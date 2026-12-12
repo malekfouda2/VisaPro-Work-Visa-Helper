@@ -69,3 +69,10 @@ export function sniffMime(data: Buffer): AllowedMime | null {
   if (data.length >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) return 'image/jpeg';
   return null;
 }
+
+/** Review mode: no scanner is available, so every upload is refused (callers treat a throw as scan_failed). */
+export class RefusingScanner implements MalwareScanner {
+  async scan(): Promise<ScanVerdict> {
+    throw new Error('document upload is disabled in this deployment');
+  }
+}

@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { evaluateAll } from '@visapath/rules-engine';
-import { registry } from '@visapath/rulesets';
 import type { ApplicantProfile, ScreeningReport } from '@visapath/schema';
 import { decryptJson, encryptJson, KEY_PROVIDER, newDataKey, type KeyProvider } from '../crypto/envelope';
 import { DB, type Db, type Tx } from '../db/db';
 import { audit } from '../security/audit';
 import type { ApplicantContext } from '../security/session.service';
+import { RulesetService } from '../rules/ruleset.service';
 
 export type ConsentKind = 'data_processing' | 'ai_processing' | 'document_processing' | 'attorney_share';
 
@@ -26,6 +26,7 @@ export class ApplicantService {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(KEY_PROVIDER) private readonly keys: KeyProvider,
+    @Inject(RulesetService) private readonly rules: RulesetService,
   ) {}
 
   scope<T>(a: ApplicantContext, fn: (tx: Tx) => Promise<T>) {
@@ -95,6 +96,7 @@ export class ApplicantService {
 
   // ---------- evaluations ----------
   async evaluate(a: ApplicantContext) {
+    const registry = await this.rules.current();
     return this.scope(a, async (tx) => {
       await this.requireConsent(tx, 'data_processing');
       const latest = await this.loadLatestProfile(tx, a);
@@ -139,7 +141,10 @@ export class ApplicantService {
       const evals = await tx<{ id: string; report_enc: Buffer }[]>`
         SELECT id, report_enc FROM evaluations WHERE profile_version = ${latest.version} ORDER BY created_at DESC LIMIT 1`;
       const lastEval = evals[0];
+      const aiConsent = await this.latestConsent(tx, 'ai_processing');
       const snapshot = {
+        // Whether the applicant allowed AI processing when they shared; the attorney-side brief honours it.
+        aiConsent: aiConsent?.granted === true,
         profileVersion: latest.version,
         profile: latest.profile,
         evaluation: lastEval ? decryptJson(a.dek, lastEval.report_enc, aad.evaluation(a.sessionId, lastEval.id)) : null,

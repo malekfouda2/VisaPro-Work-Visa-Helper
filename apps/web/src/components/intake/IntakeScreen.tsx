@@ -15,6 +15,8 @@ import { QuestionField } from './QuestionField';
 import { UploadMode } from './UploadMode';
 
 type Mode = 'form' | 'chat' | 'upload';
+/** Review copies have no malware scanner, so the API refuses uploads and the tab is hidden. */
+const MODES: readonly Mode[] = process.env.NEXT_PUBLIC_REVIEW_MODE === 'true' ? ['form', 'chat'] : ['form', 'chat', 'upload'];
 
 export function IntakeScreen() {
   const { m, href, locale } = useI18n();
@@ -189,7 +191,7 @@ export function IntakeScreen() {
         </div>
 
         <div role="group" aria-label={m.intake.modes.label} className="mt-6 inline-flex flex-wrap rounded-lg border border-rule bg-sheet p-1">
-          {(['form', 'chat', 'upload'] as const).map((k) => (
+          {MODES.map((k) => (
             <button
               key={k}
               type="button"

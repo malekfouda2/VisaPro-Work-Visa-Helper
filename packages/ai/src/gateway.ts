@@ -8,7 +8,14 @@ import type { z } from 'zod/v4';
  * The rules engine never depends on this — if AI is unavailable the app falls back to forms/templates.
  */
 
-export type AiTask = 'intake_extraction' | 'document_extraction' | 'question_phrasing' | 'result_explanation' | 'evidence_mapping';
+export type AiTask =
+  | 'intake_extraction'
+  | 'document_extraction'
+  | 'question_phrasing'
+  | 'result_explanation'
+  | 'evidence_mapping'
+  | 'case_brief'
+  | 'source_change_summary';
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
@@ -29,6 +36,8 @@ export const DEFAULT_TASK_SETTINGS: Record<AiTask, TaskSettings> = {
   question_phrasing: { model: 'claude-opus-5-5', effort: 'low', maxTokens: 2000 },
   result_explanation: { model: 'claude-opus-5-5', effort: 'medium', maxTokens: 12000 },
   evidence_mapping: { model: 'claude-opus-5-5', effort: 'high', maxTokens: 12000 },
+  case_brief: { model: 'claude-opus-5-5', effort: 'medium', maxTokens: 12000 },
+  source_change_summary: { model: 'claude-opus-5-5', effort: 'medium', maxTokens: 8000 },
 };
 
 export type ContentBlock = Anthropic.Beta.BetaContentBlockParam;

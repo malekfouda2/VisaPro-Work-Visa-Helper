@@ -11,14 +11,22 @@ import { Redis } from 'ioredis';
 import { CONFIG, type AppConfig } from './config';
 import { KEY_PROVIDER, LocalKeyProvider, type KeyProvider } from './crypto/envelope';
 import { createDb, DB, type Db } from './db/db';
-import { ClaudeClient, type LlmClient } from '@visapath/ai';
-import { ClamdScanner, DOCUMENT_MIME_TYPES, MALWARE_SCANNER, NoopScanner, type MalwareScanner } from './documents/scanner';
+import { ClaudeClient, DemoLlmClient, type LlmClient } from '@visapath/ai';
+import { ClamdScanner, DOCUMENT_MIME_TYPES, MALWARE_SCANNER, NoopScanner, RefusingScanner, type MalwareScanner } from './documents/scanner';
 import { AiService, LLM } from './modules/ai.service';
 import { ApplicantService } from './modules/applicant.service';
 import { AiController, ApplicantController, HealthController, MetaController, QuestionController, SessionController } from './modules/controllers';
 import { OriginGuard, SessionGuard } from './security/guards';
 import { SessionService } from './security/session.service';
 import { ErrorFilter } from './security/validation';
+import { RulesetService } from './rules/ruleset.service';
+import { StudioService } from './rules/studio.service';
+import { MAILER, ResumeService, SmtpMailer, type Mailer } from './modules/resume.service';
+import { AdminService } from './staff/admin.service';
+import { InboxService } from './staff/inbox.service';
+import { StaffAuthService } from './staff/staff-auth.service';
+import { StaffGuard } from './staff/staff.guards';
+import { AdminController, InboxController, ReviewTaskController, StaffAuthController, StudioController } from './staff/staff.controllers';
 
 class DbLifecycle implements OnApplicationShutdown {
   constructor(@Inject(DB) private readonly db: Db) {}
@@ -33,15 +41,20 @@ export interface AppDeps {
   /** null = AI disabled. Omit to build from config. */
   llm?: LlmClient | null;
   scanner?: MalwareScanner;
+  /** null = email disabled. Omit to build from config. */
+  mailer?: Mailer | null;
 }
 
 function buildLlm(config: AppConfig): LlmClient | null {
+  if (config.AI_PROVIDER === 'demo') return new DemoLlmClient();
   if (config.AI_PROVIDER !== 'anthropic') return null;
   return new ClaudeClient(config.ANTHROPIC_API_KEY ? { apiKey: config.ANTHROPIC_API_KEY } : {});
 }
 
 function buildScanner(config: AppConfig): MalwareScanner {
-  return config.MALWARE_SCANNER === 'clamd' ? new ClamdScanner(config.CLAMD_HOST, config.CLAMD_PORT) : new NoopScanner();
+  if (config.MALWARE_SCANNER === 'clamd') return new ClamdScanner(config.CLAMD_HOST, config.CLAMD_PORT);
+  // Production without a scanner is only allowed in review mode, and there uploads are refused (fail closed).
+  return config.NODE_ENV === 'production' ? new RefusingScanner() : new NoopScanner();
 }
 
 @Module({})
@@ -51,19 +64,31 @@ class AppModule {
     const keys = deps.keys ?? new LocalKeyProvider(config.LOCAL_MASTER_KEYS ?? '');
     const llm = deps.llm !== undefined ? deps.llm : buildLlm(config);
     const scanner = deps.scanner ?? buildScanner(config);
+    const mailer = deps.mailer !== undefined ? deps.mailer : config.SMTP_URL ? new SmtpMailer(config.SMTP_URL, config.MAIL_FROM) : null;
     return {
       module: AppModule,
-      controllers: [HealthController, MetaController, QuestionController, SessionController, ApplicantController, AiController],
+      controllers: [
+        HealthController, MetaController, QuestionController, SessionController, ApplicantController, AiController,
+        StaffAuthController, InboxController, StudioController, ReviewTaskController, AdminController,
+      ],
       providers: [
         { provide: CONFIG, useValue: config },
         { provide: DB, useValue: db },
         { provide: KEY_PROVIDER, useValue: keys },
         { provide: LLM, useValue: llm },
         { provide: MALWARE_SCANNER, useValue: scanner },
+        { provide: MAILER, useValue: mailer },
         SessionService,
+        RulesetService,
         ApplicantService,
         AiService,
+        ResumeService,
+        StaffAuthService,
+        InboxService,
+        StudioService,
+        AdminService,
         SessionGuard,
+        StaffGuard,
         DbLifecycle,
         { provide: APP_GUARD, useClass: OriginGuard },
       ],
@@ -102,7 +127,7 @@ export async function createApp(config: AppConfig, deps: AppDeps = {}): Promise<
   await app.register(fastifyCors, {
     origin: config.ALLOWED_ORIGINS,
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     maxAge: 600,
   });
   await app.register(fastifyRateLimit, {

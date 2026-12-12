@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useI18n } from './i18n';
 
+/** Public review copies (free hosting) show a standing notice; set at build time. */
+const REVIEW_MODE = process.env.NEXT_PUBLIC_REVIEW_MODE === 'true';
+
 export function SiteHeader() {
   const { m, href, locale } = useI18n();
   const router = useRouter();
@@ -22,6 +25,11 @@ export function SiteHeader() {
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:start-3 focus:top-3 focus:z-10 focus:bg-sheet focus:px-3 focus:py-2">
         {m.nav.skip}
       </a>
+      {REVIEW_MODE ? (
+        <p role="note" className="bg-ink px-5 py-2 text-center text-sheet text-[0.92rem] font-semibold">
+          {m.review.banner}
+        </p>
+      ) : null}
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-3">
         <Link href={href('/')} className="text-ink no-underline text-[1.15rem] font-extrabold tracking-[-0.01em]">
           {m.nav.home}

@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return {
     title: m.meta.title,
     description: m.meta.description,
-    robots: { index: true, follow: true },
+    robots: process.env.NEXT_PUBLIC_REVIEW_MODE === 'true' ? { index: false, follow: false } : { index: true, follow: true },
     alternates: { languages: Object.fromEntries(LOCALES.map((l) => [l, `/${l}`])) },
   };
 }

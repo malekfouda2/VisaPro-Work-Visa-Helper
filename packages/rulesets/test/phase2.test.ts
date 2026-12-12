@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { collectFacts, evaluateAll, profileInputsOf } from '@visapath/rules-engine';
 import type { ApplicantProfileInput, Dataset } from '@visapath/schema';
 import {
-  contentHash, diffEntries, parseCsv, parseTreatyCsv, questions, questionsByFact, registry, treatyRowsToDataset,
+  BOUNDARY_CASES, contentHash, diffEntries, runCase, parseCsv, parseTreatyCsv, questions, questionsByFact, registry, treatyRowsToDataset,
 } from '../src';
 
 const TODAY = '2026-12-10';
@@ -19,120 +19,15 @@ const crit = (r: ReturnType<typeof screen>, cls: string, id: string) => {
 };
 const job = { employer: 'Acme', occupation: 'Engineer' };
 
-describe('boundary tests', () => {
-  it('IER ownership: 10% met, 9.99% not met', () => {
-    expect(crit(screen({ startup: { ownershipPercent: 10 } }), 'IER', 'IER.ownership').result).toBe('met');
-    expect(crit(screen({ startup: { ownershipPercent: 9.99 } }), 'IER', 'IER.ownership').result).toBe('not_met');
-  });
-
-  it('IER startup age: formed exactly 5 years ago met, one day earlier not met', () => {
-    expect(crit(screen({ startup: { formationDate: '2021-12-11' } }), 'IER', 'IER.startup_age').result).toBe('met');
-    expect(crit(screen({ startup: { formationDate: '2021-12-09' } }), 'IER', 'IER.startup_age').result).toBe('not_met');
-  });
-
-  it('IER thresholds: exact investment amount met, $1 less not met', () => {
-    const at = (n: number) =>
-      crit(screen({ startup: { qualifiedInvestmentUSD: n, qualifiedGovernmentFundingUSD: 0 } }), 'IER', 'IER.qualified_funding').result;
-    expect(at(311_071)).toBe('met');
-    expect(at(311_070)).toBe('not_met');
-  });
-
-  it('EB-5 reduced threshold: exactly $800,000 with TEA met; $799,999 not met', () => {
-    const at = (n: number) =>
-      crit(
-        screen({ intendedFilingDate: '2026-12-20', company: { committedInvestmentUSD: n, qualifyingTargetedAreaOrInfrastructure: true } }),
-        'EB5',
-        'EB5.investment_amount',
-      ).result;
-    expect(at(800_000)).toBe('met');
-    expect(at(799_999)).toBe('not_met');
-  });
-
-  it('EB-5 jobs: 10 met, 9 not met', () => {
-    expect(crit(screen({ company: { plannedQualifyingJobs: 10 } }), 'EB5', 'EB5.job_creation').result).toBe('met');
-    expect(crit(screen({ company: { plannedQualifyingJobs: 9 } }), 'EB5', 'EB5.job_creation').result).toBe('not_met');
-  });
-
-  it('E-2 control: 50% ownership met; 40% without control not met; 40% with control met', () => {
-    const at = (company: Record<string, unknown>) => crit(screen({ company }), 'E2_PRINCIPAL', 'E2.ownership_or_control').result;
-    expect(at({ ownershipPercent: 50 })).toBe('met');
-    expect(at({ ownershipPercent: 40, operatingControl: false })).toBe('not_met');
-    expect(at({ ownershipPercent: 40, operatingControl: true })).toBe('met');
-  });
-
-  it('L-1: exactly one continuous year abroad within 3 years met', () => {
-    const r = screen({
-      employment: [
-        { occupation: 'Mgr', employer: 'Parent', country: 'DE', startedOn: '2025-01-01', endedOn: '2025-12-31', hoursPerWeek: 40, relatedToUSEmployer: true },
-      ],
+describe('boundary tests (shared with the rules studio)', () => {
+  for (const tc of BOUNDARY_CASES) {
+    it(`${tc.id}: ${tc.title}`, () => {
+      expect(runCase(registry, tc).failures).toEqual([]);
     });
-    expect(crit(r, 'L1A', 'L1.one_year_abroad').result).toBe('met');
-  });
-
-  it('L-1: a year of employment entirely before the 3-year window does not count', () => {
-    const r = screen({
-      employment: [
-        { occupation: 'Mgr', employer: 'Parent', country: 'DE', startedOn: '2020-01-01', endedOn: '2022-06-30', hoursPerWeek: 40, relatedToUSEmployer: true },
-      ],
-    });
-    expect(crit(r, 'L1A', 'L1.one_year_abroad').result).toBe('not_met');
-  });
-
-  it('EB-2: exactly 60 months progressive post-bachelor experience met', () => {
-    const r = screen({
-      education: [{ level: 'bachelor', field: 'CS', country: 'EG', awardedOn: '2021-06-01' }],
-      employment: [
-        { occupation: 'Dev', employer: 'A', country: 'EG', startedOn: '2021-06-01', endedOn: '2026-05-31', hoursPerWeek: 40, progressiveResponsibility: true, relatedToTargetOccupation: true },
-      ],
-    });
-    expect(crit(r, 'EB2', 'EB2.advanced_degree').result).toBe('met');
-  });
-
-  it('J-1 trainee: 5 years experience abroad without degree satisfies the alternative branch', () => {
-    const r = screen({
-      education: [{ level: 'secondary', field: 'General', country: 'EG', awardedOn: '2015-06-01' }],
-      employment: [{ occupation: 'Chef', employer: 'Hotel', country: 'EG', startedOn: '2016-01-01', endedOn: '2021-12-31', hoursPerWeek: 45, relatedToTargetOccupation: true }],
-    });
-    expect(crit(r, 'J1_TRAINEE', 'J1T.credentials').result).toBe('met');
-  });
+  }
 });
 
 describe('phase 2 classifications', () => {
-  it('H-1B1: Chilean met, Singaporean met, Australian not met', () => {
-    expect(crit(screen({ citizenships: ['CL'] }), 'H1B1', 'H1B1.citizenship').result).toBe('met');
-    expect(crit(screen({ citizenships: ['SG'] }), 'H1B1', 'H1B1.citizenship').result).toBe('met');
-    expect(res(screen({ citizenships: ['AU'] }), 'H1B1').status).toBe('not_currently_qualified');
-  });
-
-  it('E-1 employee follows E-1 treaty list (Egypt not E-1)', () => {
-    expect(res(screen({ citizenships: ['EG'] }), 'E1_EMPLOYEE').status).toBe('not_currently_qualified');
-    expect(crit(screen({ citizenships: ['JP'] }), 'E1_EMPLOYEE', 'E1E.treaty_nationality').result).toBe('met');
-  });
-
-  it('EB-1B: 2 categories + 3 years research + no offer → conditional on offer, then legal review', () => {
-    const base: ApplicantProfileInput = {
-      employment: [{ occupation: 'Researcher', employer: 'Uni', country: 'DE', startedOn: '2020-01-01', endedOn: null, hoursPerWeek: 40, relatedToTargetOccupation: true }],
-      achievements: [
-        { type: 'scholarly_authorship', description: 'Papers' },
-        { type: 'judging', description: 'Peer reviewer' },
-      ],
-    };
-    expect(res(screen({ ...base, hasUSJobOffer: false }), 'EB1B').status).toBe('conditional_match');
-    expect(
-      res(screen({ ...base, hasUSJobOffer: true, usOffer: { ...job, permanent: true, willingToPetition: true } }), 'EB1B').status,
-    ).toBe('legal_review_required');
-  });
-
-  it('L-2 spouse is work-authorized incident to status; L-2 child is not', () => {
-    expect(res(screen({ dependent: { principalClassification: 'L-1A', relationship: 'spouse' } }), 'L2_SPOUSE_WORK').status).toBe('potential_match');
-    expect(res(screen({ dependent: { principalClassification: 'L-1A', relationship: 'child' } }), 'L2_SPOUSE_WORK').status).toBe('not_currently_qualified');
-  });
-
-  it('E spouse: E-3 spouse potential match; H-1B spouse not under this route', () => {
-    expect(res(screen({ dependent: { principalClassification: 'E-3', relationship: 'spouse' } }), 'E_SPOUSE_WORK').status).toBe('potential_match');
-    expect(res(screen({ dependent: { principalClassification: 'H-1B', relationship: 'spouse' } }), 'E_SPOUSE_WORK').status).toBe('not_currently_qualified');
-  });
-
   it('newly covered routes are no longer listed out of scope', () => {
     const ids = registry.outOfScope.map((o) => o.id);
     for (const id of ['H1B1', 'E1_EMPLOYEE', 'EB1B']) expect(ids).not.toContain(id);

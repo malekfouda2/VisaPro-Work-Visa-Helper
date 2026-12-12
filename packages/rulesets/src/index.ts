@@ -32,3 +32,6 @@ export const registry: Registry = {
 export { datasets, outOfScope, advisories, factLabels, questions, questionsByFact };
 export * from './datasets/treaty-import';
 export { contentHash, stableStringify } from './hash';
+export * from './suite';
+export * from './validate';
+export * from './diff';

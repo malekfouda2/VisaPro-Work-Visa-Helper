@@ -43,7 +43,7 @@ export function redactPII(text: string): { text: string; redactions: number } {
  * Wraps untrusted text (applicant messages, document text) in a tag the system prompt declares as data.
  * Any closing tag inside the content is neutralised so it cannot break out of the wrapper.
  */
-export function wrapUntrusted(tag: 'applicant_message' | 'document_context', text: string): string {
+export function wrapUntrusted(tag: 'applicant_message' | 'document_context' | 'page_before' | 'page_after' | 'case_snapshot', text: string): string {
   const safe = text.replace(new RegExp(`</?\\s*${tag}`, 'gi'), (m) => m.replace('<', '&lt;'));
   return `<${tag}>\n${safe}\n</${tag}>`;
 }

@@ -5,6 +5,7 @@ export const es: Messages = {
     title: 'VisaPath: revisa tus opciones de visa de trabajo en EE. UU.',
     description: 'Una evaluación gratuita y privada de visas de trabajo y green card en EE. UU., con la norma oficial detrás de cada resultado.',
   },
+  review: { banner: 'Copia de prueba. Usa solo datos inventados. Las respuestas de IA son simuladas y la subida de archivos está desactivada.' },
   nav: { home: 'VisaPath', yourData: 'Tus datos', language: 'Idioma', skip: 'Ir al contenido principal' },
   common: {
     yes: 'Sí',
@@ -68,7 +69,7 @@ export const es: Messages = {
   intake: {
     title: 'Cuéntanos tu situación',
     remaining: 'Preguntas restantes: unas {n}',
-    modes: { label: '¿Cómo quieres responder?', form: 'Responder preguntas', chat: 'Describir con mis palabras', upload: 'Subir un CV' },
+    modes: { label: '¿Cómo quieres responder?', form: 'Responder preguntas', chat: 'Chatear con el asistente de IA', upload: 'Subir un CV' },
     aiOff: 'Esta opción usa ayuda de IA, que está desactivada.',
     docsOff: 'La subida de documentos está desactivada.',
     enableAi: 'Activar la ayuda de IA',

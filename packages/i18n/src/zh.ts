@@ -5,6 +5,7 @@ export const zh: Messages = {
     title: 'VisaPath：查看你的美国工作签证选项',
     description: '免费、私密地评估美国工作签证和绿卡途径，每个结果都附有对应的官方规定。',
   },
+  review: { banner: '这是供测试的评审版本。请只填写虚构信息。AI 回复为预设内容，文件上传已关闭。' },
   nav: { home: 'VisaPath', yourData: '你的数据', language: '语言', skip: '跳到主要内容' },
   common: {
     yes: '是',
@@ -64,7 +65,7 @@ export const zh: Messages = {
   intake: {
     title: '介绍一下你的情况',
     remaining: '剩余问题：约 {n} 个',
-    modes: { label: '你想怎样回答？', form: '回答问题', chat: '用自己的话描述', upload: '上传简历' },
+    modes: { label: '你想怎样回答？', form: '回答问题', chat: '与 AI 助手聊天', upload: '上传简历' },
     aiOff: '此选项需要 AI 帮助，目前已关闭。',
     docsOff: '文件上传已关闭。',
     enableAi: '开启 AI 帮助',

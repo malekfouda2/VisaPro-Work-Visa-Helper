@@ -5,15 +5,16 @@ services:
     image: pgvector/pgvector:pg16
     environment:
       POSTGRES_DB: visapath
-      POSTGRES_USER: visapath_owner
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_USER: postgres   # bootstrap superuser, used only by the init script
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set POSTGRES_SUPERUSER_PASSWORD in .env}
+      OWNER_DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
-    ports: ["127.0.0.1:5432:5432"]   # bind to localhost only
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]   # bind to localhost only
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U visapath_owner -d visapath"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d visapath"]
       interval: 5s
       retries: 10
   redis:

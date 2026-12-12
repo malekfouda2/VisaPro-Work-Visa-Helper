@@ -1,0 +1,63 @@
+# Render Blueprint for a public REVIEW copy of VisaPath (free plan). Not a production setup.
+# Postgres is hosted on Neon (free, no expiry); see docs/DEPLOY-RENDER.md for the step-by-step guide.
+# Review mode: scripted demo AI, a local encryption key derived from REVIEW_SECRET, document upload refused,
+# staff console off (no OIDC configured). Use made-up data only.
+services:
+  - type: web
+    name: visapath-api
+    runtime: node
+    plan: free
+    region: virginia
+    buildCommand: npx --yes pnpm@11.1.1 install --frozen-lockfile --prod=false && npx --yes pnpm@11.1.1 --filter @visapath/api build
+    startCommand: node apps/api/dist/review-start.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: REVIEW_MODE
+        value: "true"
+      - key: HOST
+        value: 0.0.0.0
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: AI_PROVIDER
+        value: demo
+      - key: MALWARE_SCANNER
+        value: none
+      - key: KEY_PROVIDER
+        value: local
+      - key: DATABASE_POOL_MAX
+        value: "5"
+      # Hops in front of the API: the web app's /api proxy and Render's load balancer.
+      - key: TRUST_PROXY
+        value: "2"
+      # One host-generated secret; the start script derives the encryption key and the DB password from it.
+      - key: REVIEW_SECRET
+        generateValue: true
+      # Neon "owner" connection string (direct, not pooled). Used only to migrate; the API runs as visapath_app.
+      - key: DATABASE_URL_MIGRATOR
+        sync: false
+      # The web service's public URL, e.g. https://visapath-web.onrender.com
+      - key: APP_PUBLIC_URL
+        sync: false
+
+  - type: web
+    name: visapath-web
+    runtime: node
+    plan: free
+    region: virginia
+    buildCommand: npx --yes pnpm@11.1.1 install --frozen-lockfile --prod=false && npx --yes pnpm@11.1.1 --filter @visapath/web build
+    startCommand: cd apps/web && node node_modules/next/dist/bin/next start -p $PORT
+    healthCheckPath: /en
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_REVIEW_MODE
+        value: "true"
+      # The API service's public URL, e.g. https://visapath-api.onrender.com (read at build time).
+      - key: API_ORIGIN
+        sync: false
