@@ -29,7 +29,7 @@ git push -u origin master
 
 ## 2. Create the database on Neon
 
-1. Sign up at neon.tech and create a project. Pick region **AWS US East (N. Virginia)** and Postgres 16 or 17.
+1. Sign up at neon.tech and create a project. Pick region **AWS US East (N. Virginia)**. Postgres 16, 17 or 18 all work (tested).
 2. On the project dashboard, open **Connect**. Turn **Connection pooling off** (the app needs a direct connection).
 3. Copy the connection string. It looks like
    `postgresql://neondb_owner:...@ep-xxxx.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require`.
